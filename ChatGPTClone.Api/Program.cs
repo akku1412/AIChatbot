@@ -386,7 +386,19 @@ app.Services.GetRequiredService<IAiModelCatalog>();
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     using var scope = app.Services.CreateScope();
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
+    try
+    {
+        await db.MigrateAsync();
+    }
+    catch (Exception ex)
+    {
+        // Name the server (never the password) so a wrong connection string is obvious in the host's logs.
+        var server = db.GetDbConnection().DataSource;
+        throw new InvalidOperationException(
+            $"Could not reach the database at '{server}' to apply migrations. Check ConnectionStrings__DefaultConnection " +
+            "(on Render: use the database's Internal URL, and keep the database and the API in the same region).", ex);
+    }
 }
 
 // ---------- HTTP pipeline (order matters) ----------
