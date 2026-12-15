@@ -65,15 +65,22 @@ switch (databaseProvider)
 builder.Services.AddOptions<GoogleAuthOptions>()
     .Bind(builder.Configuration.GetSection(GoogleAuthOptions.SectionName))
     .ValidateDataAnnotations().ValidateOnStart();
-// Email goes out over SMTP (default) or Brevo's HTTPS API (Email:Provider=Brevo, for hosts that block SMTP ports).
+// Email goes out over SMTP (default), the Gmail API (Email:Provider=Gmail) or Brevo (Email:Provider=Brevo); the last
+// two use HTTPS, for hosts that block SMTP ports.
 // Only the chosen sender's settings are required.
 var emailOptions = builder.Configuration.GetSection(EmailOptions.SectionName).Get<EmailOptions>() ?? new EmailOptions();
-if (!emailOptions.UsesBrevo
-    && !string.Equals(emailOptions.Provider, EmailOptions.Smtp, StringComparison.OrdinalIgnoreCase))
+if (!emailOptions.UsesSmtp && !emailOptions.UsesGmail && !emailOptions.UsesBrevo)
 {
-    throw new InvalidOperationException($"Email:Provider '{emailOptions.Provider}' is not supported (use Smtp or Brevo).");
+    throw new InvalidOperationException(
+        $"Email:Provider '{emailOptions.Provider}' is not supported (use Smtp, Gmail or Brevo).");
 }
-if (emailOptions.UsesBrevo)
+if (emailOptions.UsesGmail)
+{
+    builder.Services.AddOptions<GmailApiOptions>()
+        .Bind(builder.Configuration.GetSection(GmailApiOptions.SectionName))
+        .ValidateDataAnnotations().ValidateOnStart();
+}
+else if (emailOptions.UsesBrevo)
 {
     builder.Services.AddOptions<BrevoOptions>()
         .Bind(builder.Configuration.GetSection(BrevoOptions.SectionName))
@@ -187,7 +194,11 @@ builder.Services.AddSingleton<ISpeechToText, OpenAiSpeechToText>();
 builder.Services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
 builder.Services.AddSingleton<IOtpChallengeProtector, OtpChallengeProtector>();
 builder.Services.AddSingleton<IOtpHasher, OtpHasher>();
-if (emailOptions.UsesBrevo)
+if (emailOptions.UsesGmail)
+{
+    builder.Services.AddHttpClient<IEmailSender, GmailApiEmailSender>();
+}
+else if (emailOptions.UsesBrevo)
 {
     builder.Services.AddHttpClient<IEmailSender, BrevoEmailSender>();
 }

@@ -31,13 +31,17 @@ services:
         sync: false
       - key: Otp__HashKey
         sync: false
-      # Render's free plan blocks outgoing SMTP ports (25, 465, 587), so sign-in codes go out through
-      # Brevo's HTTPS API instead of Gmail SMTP. Brevo__FromEmail must be a verified sender in Brevo.
+      # Render's free plan blocks outgoing SMTP ports (25, 465, 587), so sign-in codes go out through the
+      # Gmail API over HTTPS (free). set-gmail-render.cmd creates the token and sets these values.
       - key: Email__Provider
-        value: Brevo
-      - key: Brevo__ApiKey
+        value: Gmail
+      - key: GmailApi__ClientId
         sync: false
-      - key: Brevo__FromEmail
+      - key: GmailApi__ClientSecret
+        sync: false
+      - key: GmailApi__RefreshToken
+        sync: false
+      - key: GmailApi__FromEmail
         sync: false
       - key: Ai__Groq__ApiKey
         sync: false
