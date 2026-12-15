@@ -31,11 +31,13 @@ services:
         sync: false
       - key: Otp__HashKey
         sync: false
-      - key: Smtp__Username
+      # Render's free plan blocks outgoing SMTP ports (25, 465, 587), so sign-in codes go out through
+      # Brevo's HTTPS API instead of Gmail SMTP. Brevo__FromEmail must be a verified sender in Brevo.
+      - key: Email__Provider
+        value: Brevo
+      - key: Brevo__ApiKey
         sync: false
-      - key: Smtp__Password
-        sync: false
-      - key: Smtp__FromEmail
+      - key: Brevo__FromEmail
         sync: false
       - key: Ai__Groq__ApiKey
         sync: false

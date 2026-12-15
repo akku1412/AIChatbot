@@ -65,9 +65,26 @@ switch (databaseProvider)
 builder.Services.AddOptions<GoogleAuthOptions>()
     .Bind(builder.Configuration.GetSection(GoogleAuthOptions.SectionName))
     .ValidateDataAnnotations().ValidateOnStart();
-builder.Services.AddOptions<SmtpOptions>()
-    .Bind(builder.Configuration.GetSection(SmtpOptions.SectionName))
-    .ValidateDataAnnotations().ValidateOnStart();
+// Email goes out over SMTP (default) or Brevo's HTTPS API (Email:Provider=Brevo, for hosts that block SMTP ports).
+// Only the chosen sender's settings are required.
+var emailOptions = builder.Configuration.GetSection(EmailOptions.SectionName).Get<EmailOptions>() ?? new EmailOptions();
+if (!emailOptions.UsesBrevo
+    && !string.Equals(emailOptions.Provider, EmailOptions.Smtp, StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException($"Email:Provider '{emailOptions.Provider}' is not supported (use Smtp or Brevo).");
+}
+if (emailOptions.UsesBrevo)
+{
+    builder.Services.AddOptions<BrevoOptions>()
+        .Bind(builder.Configuration.GetSection(BrevoOptions.SectionName))
+        .ValidateDataAnnotations().ValidateOnStart();
+}
+else
+{
+    builder.Services.AddOptions<SmtpOptions>()
+        .Bind(builder.Configuration.GetSection(SmtpOptions.SectionName))
+        .ValidateDataAnnotations().ValidateOnStart();
+}
 builder.Services.AddOptions<OtpOptions>()
     .Bind(builder.Configuration.GetSection(OtpOptions.SectionName))
     .ValidateDataAnnotations().ValidateOnStart();
@@ -170,7 +187,14 @@ builder.Services.AddSingleton<ISpeechToText, OpenAiSpeechToText>();
 builder.Services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
 builder.Services.AddSingleton<IOtpChallengeProtector, OtpChallengeProtector>();
 builder.Services.AddSingleton<IOtpHasher, OtpHasher>();
-builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+if (emailOptions.UsesBrevo)
+{
+    builder.Services.AddHttpClient<IEmailSender, BrevoEmailSender>();
+}
+else
+{
+    builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+}
 builder.Services.AddScoped<IOtpService, OtpService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 

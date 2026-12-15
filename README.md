@@ -71,6 +71,11 @@ Host/port are in `appsettings.json` (`smtp.gmail.com`, `587`, STARTTLS). Any SMT
 `Smtp:Host`/`Smtp:Port` (port 465 uses implicit TLS). Gmail allows roughly 500 messages/day; use a transactional
 provider for production volumes.
 
+**Hosts that block SMTP (Render's free plan blocks ports 25, 465 and 587):** set `Email:Provider` to `Brevo` and the
+API sends through Brevo's HTTPS API instead. You need `Brevo:ApiKey` (Brevo → SMTP & API → API keys) and
+`Brevo:FromEmail`, a sender verified in Brevo (Senders, domains & dedicated IPs → Senders; a Gmail address works).
+With `Brevo` the `Smtp:*` settings aren't needed. The free plan sends about 300 emails a day.
+
 ### 3. Google OAuth client
 
 1. <https://console.cloud.google.com/auth/clients> → **Create client** → *Web application*.
@@ -303,6 +308,7 @@ ASPNETCORE_ENVIRONMENT=Production
 ConnectionStrings__DefaultConnection=...
 Jwt__SigningKey=...            Otp__HashKey=...
 Smtp__Username=...             Smtp__Password=...   Smtp__FromEmail=...
+  or, where SMTP ports are blocked:  Email__Provider=Brevo  Brevo__ApiKey=...  Brevo__FromEmail=...
 Ai__Provider=Groq|OpenAI       Ai__Groq__ApiKey=... / Ai__OpenAI__ApiKey=...
 DataProtection__KeysPath=D:\aichat-keys      (persistent folder; shared by all instances)
 ```
@@ -332,8 +338,10 @@ free PostgreSQL. The app supports both databases: `Database:Provider` = `SqlServ
 - `aichatbot-api`: the API from `ChatGPTClone.Api/Dockerfile` (free instance, health check `/api/health`), with
   `Database__MigrateOnStartup=true`, so the tables are created on the first start.
 
-Render then asks for the secrets (never in git): `Jwt__SigningKey`, `Otp__HashKey`, `Smtp__Username`,
-`Smtp__Password` (Gmail app password), `Smtp__FromEmail`, `Ai__Groq__ApiKey` and `Admin__Emails__0`. Generate the keys
+Render then asks for the secrets (never in git): `Jwt__SigningKey`, `Otp__HashKey`, `Brevo__ApiKey`,
+`Brevo__FromEmail` (a sender verified in Brevo), `Ai__Groq__ApiKey` and `Admin__Emails__0`. Email goes through Brevo
+(`Email__Provider=Brevo`) because Render's free plan blocks outgoing SMTP; see *Gmail SMTP* above. In Brevo, also turn off
+**Security → Authorised IPs** blocking (or add Render's outbound IPs), or Brevo refuses calls from Render. Generate the keys
 in Windows PowerShell:
 
 ```powershell
